@@ -36,7 +36,7 @@ EXTENDABLE_RESOURCE_FILE = (
 # is replaced per request, as its aiohttp helper recommends for integrations.
 HEADERS = {
     "User-Agent": (
-        "ha-stadtbuecherei-muenster/0.1.9 "
+        "ha-stadtbuecherei-muenster/0.1.10 "
         "(+https://github.com/GrisuMS/ha-stadtbuecherei-muenster)"
     ),
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -479,7 +479,7 @@ class StadtbuechereiClient:
             ) as resp:
                 resp.raise_for_status()
                 result = await resp.json(content_type=None)
-        except (aiohttp.ClientError, ValueError) as err:
+        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
             _LOGGER.warning("Could not load renewability: %s", err)
             return
 
@@ -501,7 +501,7 @@ class StadtbuechereiClient:
                     image = await self._cover_from_service(source)
                 else:
                     image = await self._cover_from_url(source)
-            except (aiohttp.ClientError, ValueError) as err:
+            except (aiohttp.ClientError, TimeoutError, ValueError) as err:
                 _LOGGER.debug("Cover source %s failed: %s", source, err)
                 continue
             if image:

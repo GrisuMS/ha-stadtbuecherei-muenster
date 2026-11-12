@@ -12,6 +12,8 @@ from .api import StadtbuechereiClient
 from .coordinator import StadtbuechereiConfigEntry, StadtbuechereiCoordinator
 from .entity import account_device_info
 
+REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=30)
+
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.IMAGE, Platform.SENSOR]
 
 
@@ -20,9 +22,13 @@ def create_session(hass: HomeAssistant) -> aiohttp.ClientSession:
 
     Cookies must be sent back unquoted: the catalogue's base64 login cookie
     (COPAUTH) would otherwise arrive as "..." and the server logs out.
+    The timeout keeps an unresponsive catalogue from blocking startup;
+    setup is then retried instead.
     """
     return async_create_clientsession(
-        hass, cookie_jar=aiohttp.CookieJar(quote_cookie=False)
+        hass,
+        cookie_jar=aiohttp.CookieJar(quote_cookie=False),
+        timeout=REQUEST_TIMEOUT,
     )
 
 
