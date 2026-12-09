@@ -36,7 +36,7 @@ EXTENDABLE_RESOURCE_FILE = (
 # is replaced per request, as its aiohttp helper recommends for integrations.
 HEADERS = {
     "User-Agent": (
-        "ha-stadtbuecherei-muenster/0.1.11 "
+        "ha-stadtbuecherei-muenster/0.1.12 "
         "(+https://github.com/GrisuMS/ha-stadtbuecherei-muenster)"
     ),
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -306,22 +306,6 @@ def parse_fees(soup: BeautifulSoup) -> list[Fee]:
     ]
 
 
-def _describe_set_cookies(resp: aiohttp.ClientResponse) -> list[str]:
-    """Describe Set-Cookie headers for the log: names and attributes, no values."""
-    described = []
-    for header in resp.headers.getall("Set-Cookie", []):
-        name_value, *attrs = (part.strip() for part in header.split(";"))
-        name, _, value = name_value.partition("=")
-        attr_names = []
-        for attr in filter(None, attrs):
-            key = attr.split("=", 1)[0].lower()
-            if key == "expires" and (year := re.search(r"\d{4}", attr)):
-                key = f"expires {year.group(0)}"
-            attr_names.append(key)
-        described.append(f"{name}(len={len(value)}; {','.join(attr_names)})")
-    return described
-
-
 def _form_fields(soup: BeautifulSoup) -> dict[str, str]:
     """Collect the hidden state fields a postback has to send back."""
     form = soup.find("form", id="Form") or soup
@@ -380,46 +364,20 @@ class StadtbuechereiClient:
                 raise LibraryError(f"Login form field {suffix} not found")
             return el["name"]
 
-        payload = {"__EVENTTARGET": "", "__EVENTARGUMENT": ""}
-        payload.update(_form_fields(login_page))
-        payload.update(
+        soup = await self._postback(
+            login_page,
             {
                 field("txtUsername"): self._username,
                 field("txtPassword"): self._password,
                 field("cmdLogin"): "Anmeldung",
-            }
+            },
         )
-
-        # Follow redirects by hand to record which cookies each hop sets.
-        hops: list[str] = []
-        method, url, data = "POST", urljoin(BASE_URL, ACCOUNT_PATH), payload
-        for _ in range(6):
-            async with self._session.request(
-                method, url, data=data, headers=HEADERS, allow_redirects=False
-            ) as resp:
-                hops.append(
-                    f"{method} {resp.url.path}?{resp.url.query_string} -> {resp.status}, "
-                    f"set-cookie {_describe_set_cookies(resp)}, "
-                    f"jar {sorted(c.key for c in self._session.cookie_jar)}"
-                )
-                location = resp.headers.get("Location")
-                if resp.status in (301, 302, 303, 307) and location:
-                    method, url, data = "GET", urljoin(str(resp.url), location), None
-                    continue
-                resp.raise_for_status()
-                soup = BeautifulSoup(await resp.text(), "html.parser")
-                break
-        else:
-            raise LibraryError(f"Too many redirects after login: {hops}")
 
         if is_logged_in(soup):
             return soup
         if message := login_error(soup):
             raise AuthenticationError(message)
-        raise LibraryError(
-            f"Not logged in after login. Hops: {' | '.join(hops)}; "
-            f"final page: {self._diagnose(soup)}"
-        )
+        raise LibraryError(f"Not logged in after login: {self._diagnose(soup)}")
 
     @staticmethod
     def _diagnose(soup: BeautifulSoup) -> str:
