@@ -17,16 +17,21 @@ REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=30)
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.IMAGE, Platform.SENSOR]
 
 
-def create_session(hass: HomeAssistant) -> aiohttp.ClientSession:
+def create_session(
+    hass: HomeAssistant, auto_cleanup: bool = True
+) -> aiohttp.ClientSession:
     """Own session per account, so login cookies are not shared.
 
     Cookies must be sent back unquoted: the catalogue's base64 login cookie
     (COPAUTH) would otherwise arrive as "..." and the server logs out.
     The timeout keeps an unresponsive catalogue from blocking startup;
     setup is then retried instead.
+    With auto_cleanup, Home Assistant detaches the session when the entry
+    is unloaded; without it, the caller must call detach() itself.
     """
     return async_create_clientsession(
         hass,
+        auto_cleanup=auto_cleanup,
         cookie_jar=aiohttp.CookieJar(quote_cookie=False),
         timeout=REQUEST_TIMEOUT,
     )

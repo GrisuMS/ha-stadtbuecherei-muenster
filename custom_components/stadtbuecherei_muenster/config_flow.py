@@ -31,8 +31,13 @@ class StadtbuechereiConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     async def _validate(self, username: str, password: str) -> str | None:
-        """Return an error key, or None if the login works."""
-        client = StadtbuechereiClient(create_session(self.hass), username, password)
+        """Return an error key, or None if the login works.
+
+        A flow has no config entry to unload, so the session is detached
+        here instead of staying open until Home Assistant stops.
+        """
+        session = create_session(self.hass, auto_cleanup=False)
+        client = StadtbuechereiClient(session, username, password)
         try:
             await client.async_validate_login()
         except AuthenticationError:
@@ -40,6 +45,8 @@ class StadtbuechereiConfigFlow(ConfigFlow, domain=DOMAIN):
         except (LibraryError, aiohttp.ClientError, TimeoutError):
             _LOGGER.exception("Cannot reach the library catalogue")
             return "cannot_connect"
+        finally:
+            session.detach()
         return None
 
     async def async_step_user(
