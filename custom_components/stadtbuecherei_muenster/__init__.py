@@ -49,8 +49,8 @@ async def async_setup_entry(
     entry.runtime_data = coordinator
 
     # Loan devices link to the account device by its registry id.
-    dr.async_get(hass).async_get_or_create(
-        config_entry_id=entry.entry_id, **account_device_info(entry)
+    dr.async_get(hass).async_get_or_create_from_info(
+        config_entry_id=entry.entry_id, device_info=account_device_info(entry)
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
